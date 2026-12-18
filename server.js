@@ -26,7 +26,7 @@ const adminToken = () => crypto.createHmac('sha256', SECRET).update('admin').dig
 const safeEq = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const isAdmin = (req) => safeEq(req.headers['x-admin-token'] || '', adminToken());
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
-const utc = (s) => (s ? s.replace(' ', 'T') + 'Z' : s);
+const utc = (s) => s;
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -37,10 +37,10 @@ function readBody(req) {
 }
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 
-const getSession = (id) => db.prepare('SELECT * FROM sessions WHERE id = ?').get(id);
+const getSession = (id) => db.get('SELECT * FROM sessions WHERE id = ?', [id]);
 
-function noteOut(n) {
-  const rep = db.prepare('SELECT * FROM replies WHERE note_id = ? ORDER BY id DESC LIMIT 1').get(n.id);
+async function noteOut(n) {
+  const rep = await db.get('SELECT * FROM replies WHERE note_id = ? ORDER BY id DESC LIMIT 1', [n.id]);
   return {
     id: n.id, team: n.team_key, sender: n.sender, title: n.title, body: n.body,
     read: !!n.is_read, createdAt: utc(n.created_at),
@@ -60,27 +60,27 @@ async function api(req, res, url) {
     const name = clip(b.name, 20); const stance = b.stance; const team = b.team;
     if (!name || !['env', 'profit'].includes(stance) || !['A', 'B'].includes(team)) return send(res, 400, { error: '이름, 입장, 팀을 확인해 주세요.' });
     const id = crypto.randomUUID();
-    db.prepare('INSERT INTO sessions (id,name,stance,team) VALUES (?,?,?,?)').run(id, name, stance, team);
+    await db.run('INSERT INTO sessions (id,name,stance,team,created_at) VALUES (?,?,?,?,?)', [id, name, stance, team, db.now()]);
     return send(res, 200, { id, name, stance, team });
   }
 
   if (m === 'GET' && (mt = p.match(/^\/api\/session\/([\w-]+)$/))) {
-    const s = getSession(mt[1]);
+    const s = await getSession(mt[1]);
     if (!s) return send(res, 404, { error: 'not found' });
-    const chat = db.prepare('SELECT id,role,text,text_ko AS textKo,judgment,reason,summary FROM chat WHERE session_id = ? ORDER BY id').all(s.id);
+    const chat = await db.all('SELECT id,role,text,text_ko AS "textKo",judgment,reason,summary FROM chat WHERE session_id = ? ORDER BY id', [s.id]);
     return send(res, 200, { session: { id: s.id, name: s.name, stance: s.stance, team: s.team }, chat });
   }
 
   if (m === 'POST' && p === '/api/chat') {
     const b = await readBody(req);
-    const s = getSession(b.sessionId);
+    const s = await getSession(b.sessionId);
     const text = clip(b.text, 1000);
     if (!s || !text) return send(res, 400, { error: '잘못된 요청이에요.' });
-    const history = db.prepare('SELECT role,text FROM chat WHERE session_id = ? ORDER BY id').all(s.id);
+    const history = await db.all('SELECT role,text FROM chat WHERE session_id = ? ORDER BY id', [s.id]);
     const r = await debateTurn(s.stance, history, text);
-    const ins = db.prepare('INSERT INTO chat (session_id,role,text,text_ko,judgment,reason,summary) VALUES (?,?,?,?,?,?,?)');
-    const sid = ins.run(s.id, 'student', text, null, r.judgment, r.reason, r.studentSummary).lastInsertRowid;
-    const aid = ins.run(s.id, 'ai', r.reply, r.replyKo, null, null, r.aiSummary).lastInsertRowid;
+    const ins = 'INSERT INTO chat (session_id,role,text,text_ko,judgment,reason,summary,created_at) VALUES (?,?,?,?,?,?,?,?)';
+    const sid = await db.insert(ins, [s.id, 'student', text, null, r.judgment, r.reason, r.studentSummary, db.now()]);
+    const aid = await db.insert(ins, [s.id, 'ai', r.reply, r.replyKo, null, null, r.aiSummary, db.now()]);
     return send(res, 200, {
       student: { id: Number(sid), role: 'student', text, judgment: r.judgment, reason: r.reason, summary: r.studentSummary },
       ai: { id: Number(aid), role: 'ai', text: r.reply, textKo: r.replyKo, summary: r.aiSummary },
@@ -96,26 +96,26 @@ async function api(req, res, url) {
 
   if (m === 'POST' && p === '/api/notes') {
     const b = await readBody(req);
-    const s = getSession(b.sessionId);
+    const s = await getSession(b.sessionId);
     const title = clip(b.title, 80); const body = clip(b.body, 2000);
     if (!s || !title || !body) return send(res, 400, { error: '제목과 내용을 입력해 주세요.' });
     const key = `${s.stance}-${s.team}`;
-    const id = db.prepare('INSERT INTO notes (session_id,team_key,sender,title,body) VALUES (?,?,?,?,?)').run(s.id, key, clip(b.sender, 20) || s.name, title, body).lastInsertRowid;
+    const id = await db.insert('INSERT INTO notes (session_id,team_key,sender,title,body,created_at) VALUES (?,?,?,?,?,?)', [s.id, key, clip(b.sender, 20) || s.name, title, body, db.now()]);
     return send(res, 200, { id: Number(id) });
   }
 
   if (m === 'GET' && p === '/api/notes') {
-    const s = getSession(url.searchParams.get('sessionId'));
+    const s = await getSession(url.searchParams.get('sessionId'));
     if (!s) return send(res, 404, { error: 'not found' });
-    const rows = db.prepare('SELECT * FROM notes WHERE session_id = ? ORDER BY id DESC').all(s.id).map(noteOut);
+    const rows = await Promise.all((await db.all('SELECT * FROM notes WHERE session_id = ? ORDER BY id DESC', [s.id])).map(noteOut));
     return send(res, 200, { notes: rows, unseenReplies: rows.filter((n) => n.reply && !n.reply.seen).length });
   }
 
   if (m === 'POST' && p === '/api/notes/seen') {
     const b = await readBody(req);
-    const s = getSession(b.sessionId);
+    const s = await getSession(b.sessionId);
     if (!s) return send(res, 404, { error: 'not found' });
-    db.prepare('UPDATE replies SET student_seen = 1 WHERE note_id IN (SELECT id FROM notes WHERE session_id = ?)').run(s.id);
+    await db.run('UPDATE replies SET student_seen = 1 WHERE note_id IN (SELECT id FROM notes WHERE session_id = ?)', [s.id]);
     return send(res, 200, { ok: true });
   }
 
@@ -129,36 +129,36 @@ async function api(req, res, url) {
     if (!isAdmin(req)) return send(res, 401, { error: '관리자 인증이 필요해요.' });
 
     if (m === 'GET' && p === '/api/admin/overview') {
-      const teams = Object.entries(TEAMS).map(([key, label]) => {
+      const teams = await Promise.all(Object.entries(TEAMS).map(async ([key, label]) => {
         const [stance, team] = key.split('-');
-        const members = db.prepare('SELECT name FROM sessions WHERE stance = ? AND team = ? ORDER BY created_at').all(stance, team).map((r) => r.name);
+        const members = (await db.all('SELECT name FROM sessions WHERE stance = ? AND team = ? ORDER BY created_at', [stance, team])).map((r) => r.name);
         const uniq = [...new Set(members)];
-        const c = db.prepare('SELECT COUNT(*) AS total, SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM replies r WHERE r.note_id = notes.id) THEN 1 ELSE 0 END) AS pending, SUM(is_read = 0) AS unread FROM notes WHERE team_key = ?').get(key);
+        const c = await db.get('SELECT CAST(COUNT(*) AS INTEGER) AS total, CAST(COALESCE(SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM replies r WHERE r.note_id = notes.id) THEN 1 ELSE 0 END),0) AS INTEGER) AS pending, CAST(COALESCE(SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END),0) AS INTEGER) AS unread FROM notes WHERE team_key = ?', [key]);
         return { key, label, stance, members: uniq, total: c.total || 0, pending: c.pending || 0, unread: c.unread || 0 };
-      });
+      }));
       return send(res, 200, { teams, pending: teams.reduce((a, t) => a + t.pending, 0) });
     }
 
     if (m === 'GET' && p === '/api/admin/notes') {
       const team = url.searchParams.get('team');
       const rows = team && TEAMS[team]
-        ? db.prepare('SELECT * FROM notes WHERE team_key = ? ORDER BY id DESC').all(team)
-        : db.prepare('SELECT * FROM notes ORDER BY id DESC').all();
-      return send(res, 200, { notes: rows.map(noteOut) });
+        ? await db.all('SELECT * FROM notes WHERE team_key = ? ORDER BY id DESC', [team])
+        : await db.all('SELECT * FROM notes ORDER BY id DESC');
+      return send(res, 200, { notes: await Promise.all(rows.map(noteOut)) });
     }
 
     if (m === 'POST' && (mt = p.match(/^\/api\/admin\/notes\/(\d+)\/read$/))) {
-      db.prepare('UPDATE notes SET is_read = 1 WHERE id = ?').run(mt[1]);
+      await db.run('UPDATE notes SET is_read = 1 WHERE id = ?', [Number(mt[1])]);
       return send(res, 200, { ok: true });
     }
 
     if (m === 'POST' && (mt = p.match(/^\/api\/admin\/notes\/(\d+)\/reply$/))) {
       const b = await readBody(req);
       const body = clip(b.body, 2000);
-      const n = db.prepare('SELECT id FROM notes WHERE id = ?').get(mt[1]);
+      const n = await db.get('SELECT id FROM notes WHERE id = ?', [Number(mt[1])]);
       if (!n || !body) return send(res, 400, { error: '답장 내용을 입력해 주세요.' });
-      db.prepare('INSERT INTO replies (note_id, body) VALUES (?,?)').run(n.id, body);
-      db.prepare('UPDATE notes SET is_read = 1 WHERE id = ?').run(n.id);
+      await db.run('INSERT INTO replies (note_id, body, created_at) VALUES (?,?,?)', [n.id, body, db.now()]);
+      await db.run('UPDATE notes SET is_read = 1 WHERE id = ?', [n.id]);
       return send(res, 200, { ok: true });
     }
   }
@@ -180,6 +180,8 @@ function serveStatic(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
+    await db.ready;
+    if (url.pathname === '/healthz') return send(res, 200, { ok: true, db: db.kind });
     if (url.pathname.startsWith('/api/')) await api(req, res, url);
     else serveStatic(req, res, url);
   } catch (e) {

@@ -29,6 +29,7 @@ http://localhost:3000 을 엽니다. `.env`는 **절대 커밋하지 마세요**
 | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL` | 다른 무료 제공자 사용 시 |
 | `SCRIPT_LANG` | 대본 언어 (기본 `en-US`) |
 | `LANGUAGETOOL_URL` | 기본 공개 API. 직접 호스팅 시 변경 |
+| `DATABASE_URL` | 배포용 Postgres 주소(Supabase Session pooler). 비우면 로컬 SQLite |
 | `PORT`, `DATA_DIR` | 포트 / SQLite 저장 폴더(`data/`) |
 
 키가 없으면 **내장 모의(mock) 모드**로 동작해 데모는 가능하지만 판정이 단순합니다.
@@ -41,12 +42,24 @@ http://localhost:3000 을 엽니다. `.env`는 **절대 커밋하지 마세요**
 - 외부 API가 실패하면 내장 규칙으로 자동 대체됩니다.
 - 가정: 역할극 대본은 **영어**, 설명은 한국어.
 
-## 무료 배포 (예: Render)
+## 무료 배포 (Render + Supabase)
 
-1. GitHub에 push → Render에서 New Web Service → 이 저장소 선택
-2. Build: 비움, Start: `node server.js`
-3. Environment에 `ADMIN_PASSWORD`, `GEMINI_API_KEY` 설정
-4. 주의: 무료 플랜은 디스크가 초기화되어 SQLite 쪽지가 재시작 때 사라질 수 있습니다. 수업 중에는 유지되지만, 보관하려면 유료 디스크(`DATA_DIR` 지정)가 필요합니다.
+**왜 이 조합?** Render 무료 웹 서비스는 Node 서버를 https로 그대로 돌려 주지만 디스크가 재시작 때 초기화됩니다. 그래서 쪽지·대화는 무료 Postgres(Supabase)에 저장합니다(`DATABASE_URL`이 있으면 자동 사용, 없으면 로컬 SQLite). Vercel은 서버리스라 이 구조(상시 서버)와 맞지 않습니다.
+
+### 1) 무료 DB 준비 (Supabase)
+1. https://supabase.com/dashboard → 프로젝트 선택(또는 New project, 무료 플랜은 활성 프로젝트 2개까지).
+2. 상단 **Connect** → **Session pooler** 탭 → URI 복사 (포트 **5432**). `[YOUR-PASSWORD]` 자리에 DB 비밀번호 입력 (모르면 Project Settings → Database → Reset database password).
+3. 앱이 처음 실행될 때 `greentalk` 전용 스키마와 테이블을 자동 생성합니다(다른 테이블과 섞이지 않음).
+
+### 2) Render 배포
+1. https://render.com 에서 GitHub로 가입 → **New + → Blueprint** → 저장소 `GatheringPGD/AI-Agent` 연결 → `render.yaml`이 읽힙니다.
+2. 입력창에 값 3개: `ADMIN_PASSWORD`(교사 비밀번호), `GEMINI_API_KEY`(AI Studio 무료 키), `DATABASE_URL`(위 1-2의 URI).
+3. **Apply** → 배포가 끝나면 `https://greentalk-xxxx.onrender.com` 주소가 학생용 링크입니다. 확인: `주소/healthz` 가 `{"ok":true,"db":"postgres"}`.
+
+### 주의
+- 무료 플랜은 15분간 접속이 없으면 잠들고, 다음 첫 접속에 30~60초 걸립니다. **수업 시작 5~10분 전에 링크를 한 번 열어 두세요.** (UptimeRobot 같은 무료 서비스로 `주소/healthz`를 5분마다 호출하면 계속 깨어 있습니다.)
+- Supabase 무료 프로젝트는 7일 이상 접속이 없으면 일시 중지됩니다(대시보드에서 Restore).
+- 시크릿은 Render 대시보드 환경변수에만 넣고 저장소에는 절대 올리지 마세요.
 
 ## 테스트
 
