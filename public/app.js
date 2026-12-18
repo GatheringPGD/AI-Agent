@@ -171,7 +171,7 @@ function buildChat() {
     el('div', { class: 'stage-center' }, SV.speech),
     SV.cat,
     el('div', { class: 'name-pill', html: 'AI 파트너 &nbsp;·&nbsp; 모모' }));
-  SV.input = el('input', { placeholder: '의견을 나눠보아요.', id: 'chat-input', maxlength: '600', autocomplete: 'off', onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) sendChat(); } });
+  SV.input = el('input', { placeholder: '주장과 근거를 한국어로 적어 보세요.', id: 'chat-input', maxlength: '600', autocomplete: 'off', onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) sendChat(); } });
   SV.micBtn = el('button', { class: 'sq', 'aria-label': '음성 입력', html: sq('mic'), onclick: toggleMic });
   SV.menu = el('div', { class: 'plusmenu hidden' },
     el('button', { id: 'menu-history', onclick: () => { toggleMenu(false); openHistory(); } }, icon('history'), '전체 대화문 돌아보기'),
@@ -188,7 +188,7 @@ function buildChat() {
       el('span', { class: 'pill', text: `내 입장 · ${STANCE[s.stance]}` })),
     SV.stage,
     el('div', { class: 'inputbar-wrap' }, SV.menu, SV.bar),
-    el('div', { class: 'below' }, el('span', { text: '영어로 의견과 그 이유를 한 문장씩 말해 보세요.' }),
+    el('div', { class: 'below' }, el('span', { text: '한국어로 주장과 그 근거를 함께 적어 보세요.' }),
       el('button', { class: 'btn btn-soft', id: 'to-script', onclick: () => switchTab('script') }, '대본 작성하기', icon('arrow'))));
   updateSpeech();
   return SV.chatView;
@@ -207,7 +207,7 @@ function updateSpeech(pending) {
     if (lastAi.textKo) kids.push(el('div', { class: 'ko', text: lastAi.textKo }));
     if (lastStu && lastStu.judgment) kids.push(el('div', { class: 'judge ' + (lastStu.judgment === 'sufficient' ? 'good' : 'bad'), text: `내 주장: ${lastStu.judgment === 'sufficient' ? '근거 충분' : '근거 불충분'}${lastStu.reason ? ' · ' + lastStu.reason : ''}` }));
   } else {
-    kids.push(el('div', { class: 'en', text: 'What should companies put first, and why?' }), el('div', { class: 'ko', text: '기업은 무엇을 우선해야 할까요? 이유를 말해 보세요.' }));
+    kids.push(el('div', { class: 'en', text: '기업은 무엇을 우선해야 할까요?' }), el('div', { class: 'ko', text: '주장과 그 근거를 한국어로 말해 주세요.' }));
   }
   SV.speech.replaceChildren(...kids);
 }
@@ -505,7 +505,7 @@ async function refreshAdmin() {
 }
 function renderAdmin() {
   const pending = AD.overview ? AD.overview.pending : 0;
-  const nav = (id, ic, label) => el('button', { class: 'nav' + ((AD.page === id || (id === 'notes' && AD.page === 'reply')) ? ' on' : ''), 'data-nav': id, onclick: () => { goAdmin(id); } }, icon(ic), label);
+  const nav = (id, ic, label) => el('button', { class: 'nav on', 'data-nav': id, onclick: () => { goAdmin(id); } }, icon(ic), label);
   const crumb = el('div', { class: 'crumb' }, '수업 관리  /  ', el('b', { text: '영어 역할극' }));
   const top = el('div', { class: 'atop' }, crumb,
     el('button', { class: 'btn btn-white', id: 'admin-mail', onclick: () => { AD.team = (AD.overview.teams.find((t) => t.pending) || AD.overview.teams[0]).key; goAdmin('notes'); } }, icon('mail'), '쪽지', pending ? el('span', { class: 'badge', id: 'admin-badge', text: String(pending) }) : null));
@@ -514,7 +514,7 @@ function renderAdmin() {
   else if (AD.page === 'notes') content = viewNotes();
   else content = viewReply();
   $app.replaceChildren(el('div', { class: 'admin' },
-    el('aside', { class: 'side' }, logo(), el('div', { class: 'sec', text: '교사 공간' }), nav('overview', 'monitor', '수업 개요'), nav('notes', 'mail', '학생 쪽지'),
+    el('aside', { class: 'side' }, logo(), el('div', { class: 'sec', text: '교사 공간' }), nav('overview', 'mail', '쪽지함'),
       el('div', { class: 'org' }, '영어 역할극 수업', el('small', { text: '2학년 3반  ·  교사' })),
       el('button', { class: 'exit', text: '관리자 화면 나가기', onclick: adminLogout })),
     el('main', { class: 'amain' }, top, content)));
@@ -535,7 +535,7 @@ function viewOverview() {
 function viewNotes() {
   const team = AD.overview.teams.find((t) => t.key === AD.team);
   const pend = AD.notes.filter((n) => !n.replied).length;
-  return el('div', {}, el('h1', { class: 'atitle', text: '학생 쪽지' }), el('p', { class: 'asub', text: 'AI 피드백 다음 단계 · 학생이 확인을 요청한 문법과 어휘예요.' }),
+  return el('div', {}, el('h1', { class: 'atitle', text: '쪽지함' }), el('p', { class: 'asub', text: '학생이 확인을 요청한 문법과 어휘 쪽지예요.' }),
     el('div', { class: 'tabs2' }, AD.overview.teams.map((t) => el('button', { class: t.key === AD.team ? 'on' : '', 'data-tab': t.key, onclick: () => { AD.team = t.key; goAdmin('notes'); } }, t.label, t.pending ? el('span', { class: 'badge', text: String(t.pending) }) : null))),
     el('div', { class: 'listhead' }, `받은 쪽지 ${AD.notes.length}건`, pend ? el('span', { class: 'chip beige', text: `미완료 ${pend}건` }) : null),
     AD.notes.length ? AD.notes.map(noteCard) : el('p', { class: 'empty', text: `${team.label}에서 받은 쪽지가 아직 없어요.` }));

@@ -40,11 +40,11 @@ const step = (m) => console.log('✔', m);
   step('입장 선택 → AI 토론 탭');
 
   // 2. 채팅: 근거 불충분 → 근거 충분
-  await stu.fill('#chat-input', 'Companies should protect nature.');
+  await stu.fill('#chat-input', '기업은 자연을 보호해야 한다.');
   await stu.press('#chat-input', 'Enter');
   await stu.waitForSelector('.speech .judge');
   assert.match(await stu.textContent('.speech .judge'), /근거 불충분/);
-  await stu.fill('#chat-input', 'Companies should protect nature because clean air and water are needed by everyone.');
+  await stu.fill('#chat-input', '기업은 자연을 보호해야 한다. 왜냐하면 공장 오염 때문에 깨끗한 물과 공기가 줄어든다는 연구 결과가 있기 때문이다.');
   await stu.press('#chat-input', 'Enter');
   await stu.waitForFunction(() => /근거 충분/.test(document.querySelector('.speech .judge')?.textContent || ''));
   await stu.waitForTimeout(300);
