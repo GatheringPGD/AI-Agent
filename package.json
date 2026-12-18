@@ -1,0 +1,17 @@
+{
+  "name": "debate-roleplay-agent",
+  "version": "1.0.0",
+  "description": "주장-근거 토론 AI 에이전트와 역할극 대본 피드백 웹앱",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/e2e.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}
