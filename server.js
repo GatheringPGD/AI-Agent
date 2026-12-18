@@ -39,6 +39,11 @@ const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'applic
 
 const getSession = (id) => db.get('SELECT * FROM sessions WHERE id = ?', [id]);
 
+function unpackRubric(row) {
+  if (!row.reason || row.reason[0] !== '{') return row;
+  try { const j = JSON.parse(row.reason); return { ...row, reason: j.fb || '', scores: j.scores, total: j.total }; } catch { return row; }
+}
+
 async function noteOut(n) {
   const rep = await db.get('SELECT * FROM replies WHERE note_id = ? ORDER BY id DESC LIMIT 1', [n.id]);
   return {
@@ -67,7 +72,7 @@ async function api(req, res, url) {
   if (m === 'GET' && (mt = p.match(/^\/api\/session\/([\w-]+)$/))) {
     const s = await getSession(mt[1]);
     if (!s) return send(res, 404, { error: 'not found' });
-    const chat = await db.all('SELECT id,role,text,text_ko AS "textKo",judgment,reason,summary FROM chat WHERE session_id = ? ORDER BY id', [s.id]);
+    const chat = (await db.all('SELECT id,role,text,text_ko AS "textKo",judgment,reason,summary FROM chat WHERE session_id = ? ORDER BY id', [s.id])).map(unpackRubric);
     return send(res, 200, { session: { id: s.id, name: s.name, stance: s.stance, team: s.team }, chat });
   }
 
@@ -79,10 +84,10 @@ async function api(req, res, url) {
     const history = await db.all('SELECT role,text FROM chat WHERE session_id = ? ORDER BY id', [s.id]);
     const r = await debateTurn(s.stance, history, text);
     const ins = 'INSERT INTO chat (session_id,role,text,text_ko,judgment,reason,summary,created_at) VALUES (?,?,?,?,?,?,?,?)';
-    const sid = await db.insert(ins, [s.id, 'student', text, null, r.judgment, r.reason, r.studentSummary, db.now()]);
+    const sid = await db.insert(ins, [s.id, 'student', text, null, r.judgment, JSON.stringify({ fb: r.reason, scores: r.scores, total: r.total }), r.studentSummary, db.now()]);
     const aid = await db.insert(ins, [s.id, 'ai', r.reply, r.replyKo, null, null, r.aiSummary, db.now()]);
     return send(res, 200, {
-      student: { id: Number(sid), role: 'student', text, judgment: r.judgment, reason: r.reason, summary: r.studentSummary },
+      student: { id: Number(sid), role: 'student', text, judgment: r.judgment, reason: r.reason, scores: r.scores, total: r.total, summary: r.studentSummary },
       ai: { id: Number(aid), role: 'ai', text: r.reply, textKo: r.replyKo, summary: r.aiSummary },
       engine: r.engine,
     });
@@ -133,8 +138,12 @@ async function api(req, res, url) {
         const [stance, team] = key.split('-');
         const members = (await db.all('SELECT name FROM sessions WHERE stance = ? AND team = ? ORDER BY created_at', [stance, team])).map((r) => r.name);
         const uniq = [...new Set(members)];
+        const rows = await db.all("SELECT s.name AS name, c.judgment AS judgment, c.reason AS reason, c.id AS id FROM chat c JOIN sessions s ON s.id = c.session_id WHERE s.stance = ? AND s.team = ? AND c.role = 'student' AND c.judgment IS NOT NULL ORDER BY c.id", [stance, team]);
+        const latest = {};
+        for (const r of rows) latest[r.name] = unpackRubric(r);
+        const rubric = Object.entries(latest).filter(([, r]) => r.scores).map(([name, r]) => ({ name, judgment: r.judgment, total: r.total, scores: r.scores }));
         const c = await db.get('SELECT CAST(COUNT(*) AS INTEGER) AS total, CAST(COALESCE(SUM(CASE WHEN NOT EXISTS (SELECT 1 FROM replies r WHERE r.note_id = notes.id) THEN 1 ELSE 0 END),0) AS INTEGER) AS pending, CAST(COALESCE(SUM(CASE WHEN is_read = 0 THEN 1 ELSE 0 END),0) AS INTEGER) AS unread FROM notes WHERE team_key = ?', [key]);
-        return { key, label, stance, members: uniq, total: c.total || 0, pending: c.pending || 0, unread: c.unread || 0 };
+        return { key, label, stance, members: uniq, rubric, total: c.total || 0, pending: c.pending || 0, unread: c.unread || 0 };
       }));
       return send(res, 200, { teams, pending: teams.reduce((a, t) => a + t.pending, 0) });
     }

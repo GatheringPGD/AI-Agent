@@ -197,6 +197,9 @@ function toggleMenu(open) {
   SV.menuOpen = open == null ? !SV.menuOpen : open;
   SV.menu.classList.toggle('hidden', !SV.menuOpen);
 }
+const JLABEL = { sufficient: '근거 충분함', partial: '부분적으로 충분함', insufficient: '근거 불충분함' };
+const JCLS = { sufficient: 'good', partial: 'mid', insufficient: 'bad' };
+const RUBRIC_NAMES = [['objectivity', '객관성'], ['reliability', '신뢰성'], ['relevance', '관련성'], ['sufficiency', '충분성'], ['logic', '논리'], ['balance', '균형성']];
 function updateSpeech(pending) {
   const lastAi = [...SV.chat].reverse().find((m) => m.role === 'ai');
   const lastStu = [...SV.chat].reverse().find((m) => m.role === 'student');
@@ -205,7 +208,7 @@ function updateSpeech(pending) {
   else if (lastAi) {
     kids.push(el('div', { class: 'en', text: lastAi.text }));
     if (lastAi.textKo) kids.push(el('div', { class: 'ko', text: lastAi.textKo }));
-    if (lastStu && lastStu.judgment) kids.push(el('div', { class: 'judge ' + (lastStu.judgment === 'sufficient' ? 'good' : 'bad'), text: `내 주장: ${lastStu.judgment === 'sufficient' ? '근거 충분' : '근거 불충분'}${lastStu.reason ? ' · ' + lastStu.reason : ''}` }));
+    if (lastStu && lastStu.judgment) kids.push(el('div', { class: 'judge ' + JCLS[lastStu.judgment], text: `내 주장: ${JLABEL[lastStu.judgment]}${lastStu.total != null ? ` (${lastStu.total}/12)` : ''}${lastStu.reason ? ' · ' + lastStu.reason : ''}` }));
   } else {
     kids.push(el('div', { class: 'en', text: '기업은 무엇을 우선해야 할까요?' }), el('div', { class: 'ko', text: '주장과 그 근거를 한국어로 말해 주세요.' }));
   }
@@ -268,7 +271,7 @@ function renderSummary() {
     el('div', { style: 'display:flex;justify-content:space-between;align-items:center' }, el('h3', { text: '요약 대화문' }),
       el('button', { class: 'xbtn', id: 'summary-close', 'aria-label': '닫기', html: sq('x'), onclick: closeSummary })),
     el('div', { class: 'list' }, turns.length ? turns.map((t) => el('div', { class: 'turn' },
-      el('div', { class: 'row me' }, el('small', {}, '학생의 주장', t.s.judgment ? el('span', { class: 'tag ' + (t.s.judgment === 'sufficient' ? 'good' : 'bad'), text: t.s.judgment === 'sufficient' ? '근거 충분' : '근거 불충분' }) : null), t.s.summary || t.s.text),
+      el('div', { class: 'row me' }, el('small', {}, '학생의 주장', t.s.judgment ? el('span', { class: 'tag ' + JCLS[t.s.judgment], text: JLABEL[t.s.judgment] }) : null), t.s.summary || t.s.text),
       t.a ? el('div', { class: 'row ai' }, el('small', {}, 'AI의 주장'), t.a.summary || t.a.text) : null))
       : el('p', { class: 'empty', text: '아직 대화가 없어요. 먼저 의견을 말해 보세요.' })));
   const list = SV.summary.querySelector('.list'); list.scrollTop = list.scrollHeight;
@@ -315,7 +318,7 @@ function renderHistory() {
     el('div', { class: 'msgs' }, SV.chat.length ? SV.chat.map((m) => m.role === 'ai'
       ? el('div', { class: 'msg ai' }, el('div', { class: 'who', text: '모모 · AI' }), el('div', { class: 'bubble' }, el('span', { class: 'en', text: m.text }), m.textKo ? el('span', { class: 'ko', text: m.textKo }) : null))
       : el('div', { class: 'msg me' }, el('div', { class: 'who', text: '나 · 학생' }), el('div', { class: 'bubble en', text: m.text }),
-        m.judgment ? el('span', { class: 'tag ' + (m.judgment === 'sufficient' ? 'good' : 'bad'), text: m.judgment === 'sufficient' ? '근거 충분' : '근거 불충분' }) : null))
+        m.judgment ? el('span', { class: 'tag ' + JCLS[m.judgment], text: JLABEL[m.judgment] }) : null))
       : el('p', { class: 'empty', text: '아직 대화가 없어요.' })));
   const msgs = SV.hist.querySelector('.msgs'); msgs.scrollTop = msgs.scrollHeight;
 }
@@ -530,6 +533,7 @@ function viewOverview() {
       el('div', { class: 'th' }, t.label.replace('환경 보호', '환경보호'),
         el('button', { class: 'btn btn-white', 'data-open': t.key, onclick: () => { AD.team = t.key; goAdmin('notes'); } }, icon('mail'), '쪽지', t.pending ? el('span', { class: 'badge', text: String(t.pending) }) : null)),
       el('div', { class: 'tb' }, el('small', { text: `구성원 ${t.members.length}명 · 받은 쪽지 ${t.total}건` }),
+        el('div', { class: 'rubrics' }, (t.rubric || []).map((r) => el('div', { class: 'rb' }, el('b', { text: r.name }), el('span', { class: 'tag ' + JCLS[r.judgment], text: `${JLABEL[r.judgment]} ${r.total}/12` }), el('small', { text: RUBRIC_NAMES.map(([k, n]) => `${n} ${r.scores[k]}`).join(' · ') })))),
         el('div', { class: 'members' }, t.members.length ? t.members.map((m, i) => el('span', {}, el('i', { text: String(i + 1).padStart(2, '0') }), m)) : el('span', { text: '아직 입장한 학생이 없어요.' })))))));
 }
 function viewNotes() {

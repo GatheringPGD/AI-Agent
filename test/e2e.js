@@ -39,12 +39,16 @@ const step = (m) => console.log('✔', m);
   assert.match(await stu.textContent('.pill'), /환경 보호/);
   step('입장 선택 → AI 토론 탭');
 
-  // 2. 채팅: 근거 불충분 → 근거 충분
+  const { verdictFrom } = require('../lib/llm');
+assert.equal(verdictFrom({ objectivity: 2, reliability: 0, relevance: 2, sufficiency: 2, logic: 2, balance: 2 }).judgment, 'partial');
+assert.equal(verdictFrom({ objectivity: 2, reliability: 2, relevance: 2, sufficiency: 2, logic: 2, balance: 2 }).judgment, 'sufficient');
+assert.equal(verdictFrom({ objectivity: 1, reliability: 1, relevance: 1, sufficiency: 1, logic: 1, balance: 1 }).judgment, 'insufficient');
+// 2. 채팅: 근거 불충분 → 근거 충분
   await stu.fill('#chat-input', '기업은 자연을 보호해야 한다.');
   await stu.press('#chat-input', 'Enter');
   await stu.waitForSelector('.speech .judge');
   assert.match(await stu.textContent('.speech .judge'), /근거 불충분/);
-  await stu.fill('#chat-input', '기업은 자연을 보호해야 한다. 왜냐하면 공장 오염 때문에 깨끗한 물과 공기가 줄어든다는 연구 결과가 있기 때문이다.');
+  await stu.fill('#chat-input', '기업은 자연을 보호해야 한다. 왜냐하면 환경부 보고서에 따르면 공장 오염 때문에 물이 30% 줄었다는 연구 결과가 있기 때문이다. 물론 비용이 들지만 장기적으로 이익이다.');
   await stu.press('#chat-input', 'Enter');
   await stu.waitForFunction(() => /근거 충분/.test(document.querySelector('.speech .judge')?.textContent || ''));
   await stu.waitForTimeout(300);

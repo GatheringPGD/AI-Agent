@@ -112,6 +112,10 @@ input, textarea { font-family: inherit; font-size: inherit; color: var(--ink); }
 .speech .judge { margin-top: 8px; font-size: 13px; font-weight: 600; }
 .judge.good, .tag.good { color: var(--good); }
 .judge.bad, .tag.bad { color: var(--bad); }
+.judge.mid, .tag.mid { color: #d9822b; }
+.rubrics { margin-top: 12px; display: grid; gap: 8px; }
+.rb { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.rb small { width: 100%; color: var(--muted); }
 .cat { position: absolute; left: 50%; top: 232px; width: 250px; margin-left: -125px; z-index: 3; will-change: transform, opacity; transition: left .45s ease; }
 .stage.with-summary .cat { left: 67%; }
 .cat img { width: 100%; display: block; user-select: none; -webkit-user-drag: none; }
