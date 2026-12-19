@@ -170,7 +170,10 @@ function buildChat() {
     el('div', { style: 'position:absolute;inset:0;overflow:hidden;border-radius:32px' }, rings),
     el('div', { class: 'stage-center' }, SV.speech),
     SV.cat,
-    el('div', { class: 'name-pill', html: 'AI 파트너 &nbsp;·&nbsp; 모모' }));
+    el('div', { class: 'name-pill', html: 'AI 파트너 &nbsp;·&nbsp; 모모' }),
+    el('div', { class: 'crit', id: 'criteria' },
+      el('div', { class: 'crit-body' }, el('img', { src: '/img/criteria.png', alt: '근거 판정 기준표' })),
+      el('button', { class: 'crit-btn', id: 'crit-btn', 'aria-expanded': 'false', onclick: (e) => { const c = e.currentTarget.parentNode; const o = c.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); } }, '판정 기준 ', el('span', { class: 'ar', text: '▴' }))));
   SV.input = el('input', { placeholder: '주장과 근거를 한국어로 적어 보세요.', id: 'chat-input', maxlength: '600', autocomplete: 'off', onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) sendChat(); } });
   SV.micBtn = el('button', { class: 'sq', 'aria-label': '음성 입력', html: sq('mic'), onclick: toggleMic });
   SV.menu = el('div', { class: 'plusmenu hidden' },
