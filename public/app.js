@@ -172,7 +172,9 @@ function buildChat() {
     SV.cat,
     el('div', { class: 'name-pill', html: 'AI 파트너 &nbsp;·&nbsp; 모모' }),
     el('div', { class: 'crit', id: 'criteria' },
-      el('div', { class: 'crit-body' }, el('img', { src: '/img/criteria.png', alt: '근거 판정 기준표' })),
+      el('div', { class: 'crit-body' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: '총점' }), el('th', { text: '판단' }), el('th', { text: '판단 기준' }))),
+        el('tbody', {}, [['10~12점', '충분함', 'good', '객관적이고 신뢰할 수 있는 근거가 주장을 충분히 뒷받침함'], ['7~9점', '부분적으로 충분함', 'mid', '주장을 뒷받침하지만 추가적인 자료나 설명이 필요함'], ['0~6점', '불충분함', 'bad', '근거의 신뢰성, 객관성 또는 논리적 타당성이 부족함']].map(([a, b, c, d]) => el('tr', {}, el('td', { class: 'sc', text: a }), el('td', {}, el('span', { class: 'bd ' + c, text: b })), el('td', { text: d }))))),
+      el('p', { class: 'cn', text: '※ 신뢰성이나 관련성이 0점이면 총점이 높아도 충분한 근거로 판단하지 않습니다.' })),
       el('button', { class: 'crit-btn', id: 'crit-btn', 'aria-expanded': 'false', onclick: (e) => { const c = e.currentTarget.parentNode; const o = c.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(o)); } }, '판정 기준 ', el('span', { class: 'ar', text: '▴' }))));
   SV.input = el('input', { placeholder: '주장과 근거를 한국어로 적어 보세요.', id: 'chat-input', maxlength: '600', autocomplete: 'off', onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) sendChat(); } });
   SV.micBtn = el('button', { class: 'sq', 'aria-label': '음성 입력', html: sq('mic'), onclick: toggleMic });
